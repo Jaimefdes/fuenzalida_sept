@@ -1,122 +1,353 @@
 import 'package:flutter/material.dart';
+import 'package:table_calendar/table_calendar.dart';
+import 'package:intl/date_symbol_data_local.dart';
 
 void main() {
-  runApp(const MyApp());
+  initializeDateFormatting('es_ES', null).then((_) => runApp(const MyApp()));
 }
 
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
 
-  // This widget is the root of your application.
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Flutter Demo',
-      theme: ThemeData(
-        // This is the theme of your application.
-        //
-        // TRY THIS: Try running your application with "flutter run". You'll see
-        // the application has a purple toolbar. Then, without quitting the app,
-        // try changing the seedColor in the colorScheme below to Colors.green
-        // and then invoke "hot reload" (save your changes or press the "hot
-        // reload" button in a Flutter-supported IDE, or press "r" if you used
-        // the command line to start the app).
-        //
-        // Notice that the counter didn't reset back to zero; the application
-        // state is not lost during the reload. To reset the state, use hot
-        // restart instead.
-        //
-        // This works for code too, not just values: Most code changes can be
-        // tested with just a hot reload.
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
-      ),
-      home: const MyHomePage(title: 'Flutter Demo Home Page'),
+      title: 'Date Picker',
+      theme: ThemeData(primarySwatch: Colors.blue),
+      home: const DatePickerScreen(),
+      debugShowCheckedModeBanner: false,
     );
   }
 }
 
-class MyHomePage extends StatefulWidget {
-  const MyHomePage({super.key, required this.title});
-
-  // This widget is the home page of your application. It is stateful, meaning
-  // that it has a State object (defined below) that contains fields that affect
-  // how it looks.
-
-  // This class is the configuration for the state. It holds the values (in this
-  // case the title) provided by the parent (in this case the App widget) and
-  // used by the build method of the State. Fields in a Widget subclass are
-  // always marked "final".
-
-  final String title;
+class DatePickerScreen extends StatefulWidget {
+  const DatePickerScreen({super.key});
 
   @override
-  State<MyHomePage> createState() => _MyHomePageState();
+  State<DatePickerScreen> createState() => _DatePickerScreenState();
 }
 
-class _MyHomePageState extends State<MyHomePage> {
-  int _counter = 0;
+class _DatePickerScreenState extends State<DatePickerScreen> {
+  // selección de fechas
+  DateTime? selectedDay;
+  DateTime? rangeStart;
+  DateTime? rangeEnd;
+  bool roundTrip = true;
 
-  void _incrementCounter() {
-    setState(() {
-      // This call to setState tells the Flutter framework that something has
-      // changed in this State, which causes it to rerun the build method below
-      // so that the display can reflect the updated values. If we changed
-      // _counter without calling setState(), then the build method would not be
-      // called again, and so nothing would appear to happen.
-      _counter++;
-    });
-  }
+  // tamaños compactos
+  final double rowH = 28;
+  final double dowH = 14;
 
   @override
   Widget build(BuildContext context) {
-    // This method is rerun every time setState is called, for instance as done
-    // by the _incrementCounter method above.
-    //
-    // The Flutter framework has been optimized to make rerunning build methods
-    // fast, so that you can just rebuild anything that needs updating rather
-    // than having to individually change instances of widgets.
+    final now = DateTime.now();
+    final m1 = DateTime(now.year, now.month, 1);
+    final m2 = DateTime(now.year, now.month + 1, 1);
+    final m3 = DateTime(now.year, now.month + 2, 1);
+
     return Scaffold(
+      // app bar simple
       appBar: AppBar(
-        // TRY THIS: Try changing the color here to a specific color (to
-        // Colors.amber, perhaps?) and trigger a hot reload to see the AppBar
-        // change color while the other colors stay the same.
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-        // Here we take the value from the MyHomePage object that was created by
-        // the App.build method, and use it to set our appbar title.
-        title: Text(widget.title),
+        backgroundColor: Colors.white,
+        elevation: 1,
+        leading: IconButton(
+          icon: const Icon(Icons.close, color: Colors.black),
+          onPressed: () {},
+        ),
+        title: const Text('Selecciona las fechas', style: TextStyle(color: Colors.black)),
+        centerTitle: true,
       ),
-      body: Center(
-        // Center is a layout widget. It takes a single child and positions it
-        // in the middle of the parent.
-        child: Column(
-          // Column is also a layout widget. It takes a list of children and
-          // arranges them vertically. By default, it sizes itself to fit its
-          // children horizontally, and tries to be as tall as its parent.
-          //
-          // Column has various properties to control how it sizes itself and
-          // how it positions its children. Here we use mainAxisAlignment to
-          // center the children vertically; the main axis here is the vertical
-          // axis because Columns are vertical (the cross axis would be
-          // horizontal).
-          //
-          // TRY THIS: Invoke "debug painting" (choose the "Toggle Debug Paint"
-          // action in the IDE, or press "p" in the console), to see the
-          // wireframe for each widget.
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: <Widget>[
-            const Text('You have pushed the button this many times:'),
-            Text(
-              '$_counter',
-              style: Theme.of(context).textTheme.headlineMedium,
+
+      // estructura: arriba fijo, centro scroll, abajo fijo
+      body: Column(
+        children: [
+          // barra superior
+          Container(
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+            color: Colors.white,
+            child: Row(
+              children: [
+                Expanded(
+                  child: ElevatedButton(
+                    onPressed: () {
+                      setState(() {
+                        roundTrip = true;
+                      });
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: roundTrip ? Colors.indigo[400] : Colors.grey[200],
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    ),
+                    child: Text(
+                      'Ida y vuelta',
+                      style: TextStyle(color: roundTrip ? Colors.white : Colors.black),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: ElevatedButton(
+                    onPressed: () {
+                      setState(() {
+                        roundTrip = false;
+                        rangeEnd = null;
+                      });
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: !roundTrip ? Colors.indigo[400] : Colors.grey[200],
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    ),
+                    child: Text(
+                      'Solo ida',
+                      style: TextStyle(color: !roundTrip ? Colors.white : Colors.black),
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
+
+          // centro scrolleable con 3 meses
+          Expanded(
+            child: SingleChildScrollView(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Column(
+                  children: [
+                    // mes 1
+                    TableCalendar(
+                      locale: 'es_ES',
+                      firstDay: DateTime.utc(2020, 1, 1),
+                      lastDay: DateTime.utc(2030, 12, 31),
+                      focusedDay: m1,
+                      selectedDayPredicate: (d) => isSameDay(selectedDay, d),
+                      rangeStartDay: rangeStart,
+                      rangeEndDay: rangeEnd,
+                      calendarFormat: CalendarFormat.month,
+                      rangeSelectionMode:
+                          roundTrip ? RangeSelectionMode.toggledOn : RangeSelectionMode.toggledOff,
+                      onDaySelected: (d, _) {
+                        setState(() {
+                          selectedDay = d;
+                          if (!roundTrip) {
+                            rangeStart = d;
+                            rangeEnd = null;
+                          }
+                        });
+                      },
+                      onRangeSelected: (s, e, _) {
+                        setState(() {
+                          selectedDay = null;
+                          rangeStart = s;
+                          rangeEnd = e;
+                        });
+                      },
+                      availableGestures: AvailableGestures.none,
+                      pageAnimationEnabled: false,
+                      headerStyle: const HeaderStyle(
+                        titleCentered: true,
+                        formatButtonVisible: false,
+                        leftChevronVisible: false,
+                        rightChevronVisible: false,
+                      ),
+                      rowHeight: rowH,
+                      daysOfWeekHeight: dowH,
+                      calendarStyle: CalendarStyle(
+                        rangeHighlightColor: Colors.indigo[100]!,
+                        rangeStartDecoration:
+                            BoxDecoration(color: Colors.indigo[400], shape: BoxShape.circle),
+                        rangeEndDecoration:
+                            BoxDecoration(color: Colors.indigo[400], shape: BoxShape.circle),
+                        todayDecoration:
+                            const BoxDecoration(color: Colors.transparent, shape: BoxShape.circle),
+                        selectedDecoration:
+                            BoxDecoration(color: Colors.indigo[400], shape: BoxShape.circle),
+                        todayTextStyle: const TextStyle(color: Colors.black),
+                      ),
+                    ),
+
+                    const SizedBox(height: 2),
+
+                    // mes 2 (copiado)
+                    TableCalendar(
+                      locale: 'es_ES',
+                      firstDay: DateTime.utc(2020, 1, 1),
+                      lastDay: DateTime.utc(2030, 12, 31),
+                      focusedDay: m2,
+                      selectedDayPredicate: (d) => isSameDay(selectedDay, d),
+                      rangeStartDay: rangeStart,
+                      rangeEndDay: rangeEnd,
+                      calendarFormat: CalendarFormat.month,
+                      rangeSelectionMode:
+                          roundTrip ? RangeSelectionMode.toggledOn : RangeSelectionMode.toggledOff,
+                      onDaySelected: (d, _) {
+                        setState(() {
+                          selectedDay = d;
+                          if (!roundTrip) {
+                            rangeStart = d;
+                            rangeEnd = null;
+                          }
+                        });
+                      },
+                      onRangeSelected: (s, e, _) {
+                        setState(() {
+                          selectedDay = null;
+                          rangeStart = s;
+                          rangeEnd = e;
+                        });
+                      },
+                      availableGestures: AvailableGestures.none,
+                      pageAnimationEnabled: false,
+                      headerStyle: const HeaderStyle(
+                        titleCentered: true,
+                        formatButtonVisible: false,
+                        leftChevronVisible: false,
+                        rightChevronVisible: false,
+                      ),
+                      rowHeight: rowH,
+                      daysOfWeekHeight: dowH,
+                      calendarStyle: CalendarStyle(
+                        rangeHighlightColor: Colors.indigo[100]!,
+                        rangeStartDecoration:
+                            BoxDecoration(color: Colors.indigo[400], shape: BoxShape.circle),
+                        rangeEndDecoration:
+                            BoxDecoration(color: Colors.indigo[400], shape: BoxShape.circle),
+                        todayDecoration:
+                            const BoxDecoration(color: Colors.transparent, shape: BoxShape.circle),
+                        selectedDecoration:
+                            BoxDecoration(color: Colors.indigo[400], shape: BoxShape.circle),
+                        todayTextStyle: const TextStyle(color: Colors.black),
+                      ),
+                    ),
+
+                    const SizedBox(height: 2),
+
+                    // mes 3 (copiado)
+                    TableCalendar(
+                      locale: 'es_ES',
+                      firstDay: DateTime.utc(2020, 1, 1),
+                      lastDay: DateTime.utc(2030, 12, 31),
+                      focusedDay: m3,
+                      selectedDayPredicate: (d) => isSameDay(selectedDay, d),
+                      rangeStartDay: rangeStart,
+                      rangeEndDay: rangeEnd,
+                      calendarFormat: CalendarFormat.month,
+                      rangeSelectionMode:
+                          roundTrip ? RangeSelectionMode.toggledOn : RangeSelectionMode.toggledOff,
+                      onDaySelected: (d, _) {
+                        setState(() {
+                          selectedDay = d;
+                          if (!roundTrip) {
+                            rangeStart = d;
+                            rangeEnd = null;
+                          }
+                        });
+                      },
+                      onRangeSelected: (s, e, _) {
+                        setState(() {
+                          selectedDay = null;
+                          rangeStart = s;
+                          rangeEnd = e;
+                        });
+                      },
+                      availableGestures: AvailableGestures.none,
+                      pageAnimationEnabled: false,
+                      headerStyle: const HeaderStyle(
+                        titleCentered: true,
+                        formatButtonVisible: false,
+                        leftChevronVisible: false,
+                        rightChevronVisible: false,
+                      ),
+                      rowHeight: rowH,
+                      daysOfWeekHeight: dowH,
+                      calendarStyle: CalendarStyle(
+                        rangeHighlightColor: Colors.indigo[100]!,
+                        rangeStartDecoration:
+                            BoxDecoration(color: Colors.indigo[400], shape: BoxShape.circle),
+                        rangeEndDecoration:
+                            BoxDecoration(color: Colors.indigo[400], shape: BoxShape.circle),
+                        todayDecoration:
+                            const BoxDecoration(color: Colors.transparent, shape: BoxShape.circle),
+                        selectedDecoration:
+                            BoxDecoration(color: Colors.indigo[400], shape: BoxShape.circle),
+                        todayTextStyle: const TextStyle(color: Colors.black),
+                      ),
+                    ),
+
+                    const SizedBox(height: 90), // holgura para el bottom bar
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+
+      // barra inferior
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Container(
+          padding: const EdgeInsets.all(12),
+          color: Colors.white,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+                      decoration: BoxDecoration(
+                        border: Border.all(color: Colors.grey.shade400),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        rangeStart != null
+                            ? '${rangeStart!.day}/${rangeStart!.month}/${rangeStart!.year}'
+                            : 'Fecha de ida',
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+                      decoration: BoxDecoration(
+                        border: Border.all(color: Colors.grey.shade400),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        roundTrip
+                            ? (rangeEnd != null
+                                ? '${rangeEnd!.day}/${rangeEnd!.month}/${rangeEnd!.year}'
+                                : 'Fecha de vuelta')
+                            : '—',
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: () {},
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.deepOrange,
+                    padding: const EdgeInsets.symmetric(vertical: 13),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  ),
+                  child: const Text('Está bien', style: TextStyle(fontSize: 18, color: Colors.white)),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _incrementCounter,
-        tooltip: 'Increment',
-        child: const Icon(Icons.add),
-      ), // This trailing comma makes auto-formatting nicer for build methods.
     );
   }
 }
